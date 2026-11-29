@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — 2026-11-29
+
+### Changed
+
+- `lis2dw12` calls `int.clamp` in place of its private `clamp`. No signature or answer changes. The `novo` floor is `>= 0.26.3`.
+
 ## 0.2.0 — 2026-11-24
 
 The register reads and writes, and the bus set-up, are devices-nv's `RegPort` and `wiring_*` functions, and `Lis2dw12Port` is smaller by them.  The release depends on devices-nv 0.4.1.

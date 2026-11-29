@@ -293,14 +293,6 @@ fn flag(on: Bool, bit: Int) -> Int
         return bit
     0
 
-// `v` held to the range `lo` to `hi`.
-fn clamp(v: Int, lo: Int, hi: Int) -> Int
-    if v < lo
-        return lo
-    if v > hi
-        return hi
-    v
-
 // ── Identity ─────────────────────────────────────────────────────────
 
 // WHO_AM_I as a `DeviceId`, or `None` when no part answers: the byte
@@ -518,7 +510,7 @@ pub fn resolution_read<P: Lis2dw12Port>(p: P) -> Int [hw]
 // leaves the rate: whether the part took it.  The level is the part's
 // LP_MODE plus one; Level 1 gives 12 bits and the others 14.
 pub fn mode_write<P: Lis2dw12Port>(p: P, m: Lis2dwMode, lp_level: Int) -> Bool [hw]
-    p.update_reg_verified(CTRL1, CTRL1_MODE_MASK | CTRL1_LP_MASK, (mode_bits(m) << 2) | (clamp(lp_level, 1, 4) - 1))
+    p.update_reg_verified(CTRL1, CTRL1_MODE_MASK | CTRL1_LP_MASK, (mode_bits(m) << 2) | (int.clamp(lp_level, 1, 4) - 1))
 
 // The mode as `Accelerometer.accel_mode` states it, from the part's mode and
 // its low-noise setting: `AccelLowPower` for the low-power modes and the single-conversion
@@ -565,7 +557,7 @@ pub fn low_noise_read<P: Lis2dw12Port>(p: P) -> Bool [hw]
 // Sets the bandwidth of the digital filter, 0 to 3 for ODR/2, ODR/4, ODR/10
 // and ODR/20 (Table 41): whether the part took it.
 pub fn bandwidth_write<P: Lis2dw12Port>(p: P, code: Int) -> Bool [hw]
-    p.update_reg_verified(CTRL6, CTRL6_BW_MASK, clamp(code, 0, 3) << 6)
+    p.update_reg_verified(CTRL6, CTRL6_BW_MASK, int.clamp(code, 0, 3) << 6)
 
 // ── The temperature ──────────────────────────────────────────────────
 
@@ -600,7 +592,7 @@ pub fn temp_begin<P: Lis2dw12Port>(p: P) -> Int [hw]
 // samples, 1 to 31, and puts the threshold flag, not the data-ready, on
 // INT1: whether the part took every setting.
 pub fn fifo_start<P: Lis2dw12Port>(p: P, threshold: Int) -> Bool [hw]
-    p.write_reg_verified(FIFO_CTRL, FIFO_CONTINUOUS | clamp(threshold, 1, 31)) and p.write_reg_verified(CTRL4_INT1, INT1_FTH)
+    p.write_reg_verified(FIFO_CTRL, FIFO_CONTINUOUS | int.clamp(threshold, 1, 31)) and p.write_reg_verified(CTRL4_INT1, INT1_FTH)
 
 // Turns the FIFO off and puts the data-ready back on INT1: whether the part
 // took every setting.  Bypass mode empties the FIFO.
@@ -847,7 +839,7 @@ pub fn drdy_pulsed<P: Lis2dw12Port>(p: P, on: Bool) -> Bool [hw]
 // The wake-up threshold code for `thr_mg` milli-g at range `r`: 1/64 of the
 // full scale per step, held to 1 to 63, since 0 would fire at once.
 pub fn wake_up_code(thr_mg: Int, r: AccelRange) -> Int
-    clamp(thr_mg * 64 / dev_accel.accel_full_scale(r), 1, 63)
+    int.clamp(thr_mg * 64 / dev_accel.accel_full_scale(r), 1, 63)
 
 // The milli-g a wake-up threshold code means at range `r`.
 pub fn wake_up_mg(code: Int, r: AccelRange) -> Int
@@ -858,7 +850,7 @@ pub fn wake_up_mg(code: Int, r: AccelRange) -> Int
 // it.  The threshold follows the range, so it is set again after a change of
 // range.
 pub fn wake_up_config<P: Lis2dw12Port>(p: P, thr_mg: Int, dur: Int) -> Bool [hw]
-    p.update_reg_verified(WAKE_UP_THS, WU_THS_MASK, wake_up_code(thr_mg, range_read(p))) and p.update_reg_verified(WAKE_UP_DUR, WU_DUR_MASK, clamp(dur, 0, 3) << 5)
+    p.update_reg_verified(WAKE_UP_THS, WU_THS_MASK, wake_up_code(thr_mg, range_read(p))) and p.update_reg_verified(WAKE_UP_DUR, WU_DUR_MASK, int.clamp(dur, 0, 3) << 5)
 
 // Sets the activity and inactivity detection: `sleep_on` turns on the
 // change to 12.5 Hz when the part is still, `stationary` the detection that
@@ -866,19 +858,19 @@ pub fn wake_up_config<P: Lis2dw12Port>(p: P, thr_mg: Int, dur: Int) -> Bool [hw]
 // steps of 512 sample periods (§ 3.2.4, 8.25).  Whether the part took it.
 pub fn activity_config<P: Lis2dw12Port>(p: P, sleep_on: Bool, stationary: Bool,
                                         sleep_dur: Int) -> Bool [hw]
-    p.update_reg_verified(WAKE_UP_THS, WU_SLEEP_ON, flag(sleep_on, WU_SLEEP_ON)) and p.update_reg_verified(WAKE_UP_DUR, WU_SLEEP_DUR_MASK, flag(stationary, 0x10) | clamp(sleep_dur, 0, 15))
+    p.update_reg_verified(WAKE_UP_THS, WU_SLEEP_ON, flag(sleep_on, WU_SLEEP_ON)) and p.update_reg_verified(WAKE_UP_DUR, WU_SLEEP_DUR_MASK, flag(stationary, 0x10) | int.clamp(sleep_dur, 0, 15))
 
 // Sets the tap detector from `c` (§ 3.2.5, 8.20 to 8.23, 8.24): whether the
 // part took every register.
 pub fn tap_config<P: Lis2dw12Port>(p: P, c: TapConfig) -> Bool [hw]
     let axes = flag(c.x_en, 0x80) | flag(c.y_en, 0x40) | flag(c.z_en, 0x20)
-    let dur = (clamp(c.latency, 0, 15) << 4) | (clamp(c.quiet, 0, 3) << 2) | clamp(c.shock, 0, 3)
-    p.update_reg_verified(TAP_THS_X, 0x1F, clamp(c.thr_x, 0, 31)) and p.write_reg_verified(TAP_THS_Y, (clamp(c.prior, 0, 7) << 5) | clamp(c.thr_y, 0, 31)) and p.write_reg_verified(TAP_THS_Z, axes | clamp(c.thr_z, 0, 31)) and p.write_reg_verified(INT_DUR, dur) and p.update_reg_verified(WAKE_UP_THS, WU_SINGLE_DOUBLE, flag(c.double_tap, WU_SINGLE_DOUBLE))
+    let dur = (int.clamp(c.latency, 0, 15) << 4) | (int.clamp(c.quiet, 0, 3) << 2) | int.clamp(c.shock, 0, 3)
+    p.update_reg_verified(TAP_THS_X, 0x1F, int.clamp(c.thr_x, 0, 31)) and p.write_reg_verified(TAP_THS_Y, (int.clamp(c.prior, 0, 7) << 5) | int.clamp(c.thr_y, 0, 31)) and p.write_reg_verified(TAP_THS_Z, axes | int.clamp(c.thr_z, 0, 31)) and p.write_reg_verified(INT_DUR, dur) and p.update_reg_verified(WAKE_UP_THS, WU_SINGLE_DOUBLE, flag(c.double_tap, WU_SINGLE_DOUBLE))
 
 // The free-fall threshold of code 0 to 7 in the data sheet's units for ±2 g
 // (Table 74): 5, 7, 8, 10, 11, 13, 15 and 16.
 pub fn free_fall_lsb(code: Int) -> Int
-    match clamp(code, 0, 7)
+    match int.clamp(code, 0, 7)
         0 => 5
         1 => 7
         2 => 8
@@ -892,14 +884,14 @@ pub fn free_fall_lsb(code: Int) -> Int
 // in sample periods, 0 to 63, whose sixth bit lives in WAKE_UP_DUR (§ 8.25,
 // 8.26).  Whether the part took it.
 pub fn free_fall_config<P: Lis2dw12Port>(p: P, code: Int, dur: Int) -> Bool [hw]
-    let d = clamp(dur, 0, 63)
-    p.write_reg_verified(FREE_FALL, ((d & 0x1F) << 3) | clamp(code, 0, 7)) and p.update_reg_verified(WAKE_UP_DUR, WU_FF_DUR5, (d >> 5) << 7)
+    let d = int.clamp(dur, 0, 63)
+    p.write_reg_verified(FREE_FALL, ((d & 0x1F) << 3) | int.clamp(code, 0, 7)) and p.update_reg_verified(WAKE_UP_DUR, WU_FF_DUR5, (d >> 5) << 7)
 
 // Sets the orientation detector: `four_d` limits it to portrait and landscape
 // with face-up and face-down, and `code` 0 to 3 is the threshold of 80, 70,
 // 60 or 50 degrees (Table 60).  Whether the part took it.
 pub fn orientation_config<P: Lis2dw12Port>(p: P, four_d: Bool, code: Int) -> Bool [hw]
-    p.update_reg_verified(TAP_THS_X, 0xE0, flag(four_d, 0x80) | (clamp(code, 0, 3) << 5))
+    p.update_reg_verified(TAP_THS_X, 0xE0, flag(four_d, 0x80) | (int.clamp(code, 0, 3) << 5))
 
 // The tap source register: the sign and the axes of the last tap.  Reading
 // it clears a latched event.
